@@ -1,0 +1,18 @@
+{
+  "name": "xterm-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authenticated multi-tab web terminal powered by xterm.js and node-pty",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@vscode/codicons": "^0.0.46-24",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.0.0",
+    "ws": "^8.18.0"
+  }
+}

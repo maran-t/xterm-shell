@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#181818">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Orbit — Terminal</title>
+<!-- Terminal appearance adapted from Microsoft's VS Code Dark Modern color theme and terminal defaults, https://github.com/microsoft/vscode
+Microsoft Codicons (unmodified font), © Microsoft Corporation, https://github.com/microsoft/vscode-codicons, licensed under Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+xterm.js, @xterm/addon-search, and @xterm/addon-webgl, MIT License, https://github.com/xtermjs/xterm.js
+-->
+<link rel="stylesheet" href="vendor/xterm.css?v=6.0.0">
+<link rel="stylesheet" href="styles.css?v=orbit9">
+</head>
+<body>
+<div id="topbar">
+  <div class="title">Terminal</div>
+  <div class="gap"></div>
+  <button id="profile" title="Active terminal (bash)" aria-label="Active terminal"><i>&#60362;</i><span id="profileLabel">bash</span></button>
+  <button id="fresh" title="New Terminal" aria-label="New terminal"><i>&#60000;</i></button>
+  <button id="dropdown" title="Launch options" aria-label="Launch options"><i>&#60084;</i></button>
+  <button id="kill" title="Kill Terminal" aria-label="Kill terminal"><i>&#60033;</i></button>
+  <button id="more" title="More Actions…" aria-label="Terminal options" aria-haspopup="dialog"><i>&#60028;</i></button>
+  <button id="maximize" title="Maximize Panel" aria-label="Maximize panel"><i>&#60236;</i></button>
+  <button id="close" title="Hide Panel" aria-label="Hide panel"><i>&#60022;</i></button>
+</div>
+<button id="restore" title="Restore Panel" aria-label="Restore panel" hidden><i>&#60237;</i></button>
+
+<main>
+  <div id="terminal" aria-label="Terminal"></div>
+  <div id="marks"></div>
+</main>
+
+<div id="hiddenPanel" hidden>
+  <i>&#60037;</i>
+  <button class="primary" id="reopen">Show Terminal</button>
+</div>
+
+<div id="find" hidden>
+  <input id="query" placeholder="Find" aria-label="Find in terminal" spellcheck="false" autocomplete="off">
+  <div id="countText"></div>
+  <button id="prev" title="Previous match" aria-label="Previous match"><i>&#60065;</i></button>
+  <button id="next" title="Next match" aria-label="Next match"><i>&#60058;</i></button>
+  <button id="end" title="Close" aria-label="Close find"><i>&#60022;</i></button>
+</div>
+
+<dialog class="popup" id="menu" aria-label="Terminal actions">
+  <button id="search">Find…<kbd>Ctrl+F</kbd></button>
+  <button id="clean">Clear Terminal<kbd>Ctrl+L</kbd></button>
+  <button id="copy">Copy All</button>
+  <hr>
+  <button id="sendEsc">Send Escape<kbd>Esc</kbd></button>
+  <button id="sendCtrlQ">Send Ctrl+Q<kbd>^Q</kbd></button>
+  <hr>
+  <button id="new">Connect to Host…</button>
+  <button id="again">Reconnect</button>
+  <button id="disconnect">Disconnect</button>
+  <hr>
+  <button id="prefs">Terminal Settings…</button>
+  <button id="logout">Sign Out</button>
+</dialog>
+
+<dialog class="popup" id="launch" aria-label="Launch options">
+  <div id="sessionList"></div>
+  <hr id="sessionSep" hidden>
+  <button id="plain">New Bash Terminal</button>
+  <button id="selectHost">Connect to Host…</button>
+</dialog>
+
+<dialog class="popup" id="commandMenu" aria-label="Command actions">
+  <button id="copyCommand">Copy Command</button>
+  <button id="copyResult">Copy Output</button>
+  <hr>
+  <button id="rerun">Rerun Command</button>
+</dialog>
+
+<dialog id="connect" aria-label="Connect">
+  <section>
+    <form id="hostForm">
+      <header><h2>Connect</h2><button type="submit">Connect</button></header>
+      <label>Host<input name="host" autocapitalize="none" autocomplete="off" spellcheck="false" required maxlength="80" pattern="[a-zA-Z0-9.\-]+"></label>
+      <label>User<input name="user" autocapitalize="none" autocomplete="off" spellcheck="false" required maxlength="32" pattern="[a-zA-Z0-9_\-]+"></label>
+      <label>Port<input type="number" name="port" required min="1" max="65535" value="22"></label>
+      <p>Opens an SSH command inside the active terminal session.</p>
+    </form>
+  </section>
+</dialog>
+
+<dialog id="settings" aria-label="Settings">
+  <section>
+    <form id="prefForm">
+      <header><h2>Settings</h2><button type="submit">Done</button></header>
+      <label>Font defaults<select id="profileName"><option value="mac">Apple · Menlo</option><option value="win">Windows · Consolas</option><option value="linux">Linux · Droid Sans Mono</option></select></label>
+      <label>Font size (px)<input id="size" type="number" required min="6" max="100"></label>
+      <button type="button" id="defaults">Reset to platform defaults</button>
+      <hr>
+      <label>Keepalive<input type="checkbox" id="keep" checked></label>
+      <label>Interval (seconds)<input id="interval" type="number" required min="1" max="3600" value="60"></label>
+      <label>Max missed replies<input id="count" type="number" required min="1" max="100" value="25"></label>
+      <label>Auto-reconnect<input type="checkbox" id="auto" checked></label>
+      <p id="hostInfo">Connected via authenticated WebSocket PTY.</p>
+    </form>
+  </section>
+</dialog>
+
+<dialog id="login" class="welcomeDialog" aria-label="Sign in">
+  <div class="welcomeShell">
+    <div class="welcomeTabbar">
+      <div class="welcomeTab"><i>&#60037;</i><span>Welcome</span></div>
+      <div class="gap"></div>
+      <div class="welcomeBadgeTop"><i>&#60243;</i><span>Protected</span></div>
+    </div>
+
+    <div class="welcomeScroll">
+      <div class="welcomeInner">
+        <h1 class="welcomeTitle">Orbit Terminal</h1>
+
+        <div class="welcomeHero">
+          <div class="welcomeHeroLeft">
+            <div class="welcomeEyebrow">
+              <i class="eyebrowIcon">&#60362;</i>
+              <span>Shell Access</span>
+              <span class="pill pillBlue">Live</span>
+            </div>
+            <h2 class="welcomeHeadline">Your instance shell, in one window</h2>
+            <p class="welcomeDesc">Sign in to open persistent bash sessions with xterm.js 6, command status markers, history search, and automatic WebSocket reconnection.</p>
+
+            <form id="loginForm" class="welcomeForm">
+              <div class="passwordRow">
+                <i class="pwIcon">&#60177;</i>
+                <input id="password" name="password" type="password" placeholder="Enter terminal password" aria-label="Terminal password" autocomplete="current-password" required>
+                <button type="button" id="togglePassword" class="pwToggle" title="Show password" aria-label="Show password"><i>&#60016;</i></button>
+              </div>
+              <div id="totpRow" class="passwordRow totpRow" hidden>
+                <i class="pwIcon">&#60243;</i>
+                <input id="totp" name="totp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" aria-label="Microsoft Authenticator 6-digit code" autocomplete="one-time-code">
+              </div>
+              <button type="submit" id="loginSubmit" class="welcomeCta">Open Terminal</button>
+              <label id="trustRow" class="trustRow" hidden>
+                <input id="trustDevice" type="checkbox" checked>
+                <span>Stay signed in &amp; trust this device for 7 days</span>
+              </label>
+            </form>
+            <p id="loginError" class="errorText welcomeError" role="alert" hidden></p>
+          </div>
+
+          <div class="welcomeHeroArt" aria-hidden="true">
+            <div class="mockWindow">
+              <div class="mockTop">
+                <span class="mockTab"></span>
+                <span class="mockGap"></span>
+                <span class="mockPlus"></span>
+                <span class="mockDotBtn"></span>
+                <span class="mockDotBtn"></span>
+              </div>
+              <div class="mockBody">
+                <div class="mockSide">
+                  <div class="mockSideHead"><span class="mockPillGreen">+ bash</span></div>
+                  <div class="mockSideLine"><i class="mBlue">&#60017;</i><span class="mBar w60"></span></div>
+                  <div class="mockSideLine"><i class="mBlue">&#60017;</i><span class="mBar w45"></span></div>
+                  <div class="mockSideLine"><i class="mRed">&#60411;</i><span class="mBar w50"></span></div>
+                  <div class="mockSideLine"><i class="mGray">&#60092;</i><span class="mBar w35"></span></div>
+                  <div class="mockSideLine"><i class="mBlue">&#60017;</i><span class="mBar w70"></span></div>
+                </div>
+                <div class="mockMain">
+                  <div class="mockCmd"><i class="mGreen">&#60082;</i><span class="mBar w55"></span></div>
+                  <div class="mockCmd"><i class="mGreen">&#60082;</i><span class="mBar w70"></span></div>
+                  <div class="mockCmd"><i class="mRed">&#60411;</i><span class="mBar w40"></span></div>
+                  <div class="mockCmd"><i class="mGray">&#60092;</i><span class="mBar w25"></span></div>
+                  <div class="mockFooterBox">
+                    <span class="mBar w35"></span>
+                    <div class="mockStats">
+                      <span class="mChip mChipGreen"></span>
+                      <span class="mChip mChipBlue"></span>
+                      <span class="mChip mChipRed"></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="mockRuler">
+                  <b class="rBlue" style="top:16%"></b>
+                  <b class="rBlue" style="top:34%"></b>
+                  <b class="rRed" style="top:54%"></b>
+                  <b class="rGray" style="top:76%"></b>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="welcomeGrid">
+          <div class="welcomeCol">
+            <h3 class="welcomeSectionTitle">Connection</h3>
+            <ul class="welcomeList">
+              <li><i class="wLinkIcon">&#60240;</i><span class="wLinkLabel">Host</span><span id="loginHost" class="wMeta">—</span></li>
+              <li><i class="wLinkIcon">&#60026;</i><span class="wLinkLabel">User</span><span id="loginUser" class="wMeta">—</span></li>
+              <li><i class="wLinkIcon">&#60362;</i><span class="wLinkLabel">Shell</span><span id="loginShell" class="wMeta">/bin/bash</span></li>
+              <li><i class="wLinkIcon">&#60218;</i><span class="wLinkLabel">Transport</span><span class="wMeta">Authenticated WS</span></li>
+            </ul>
+
+            <h3 class="welcomeSectionTitle welcomeSubhead">Security</h3>
+            <ul class="welcomeList welcomeRecent">
+              <li><span class="wAccent">2FA (TOTP)</span><span class="wMeta">Microsoft Authenticator · 7-day trust</span></li>
+              <li><span class="wAccent">Cookie Auth</span><span class="wMeta">HttpOnly · SameSite=Strict</span></li>
+              <li><span class="wAccent">Rate Limit</span><span class="wMeta">10 attempts / 15 min</span></li>
+              <li><span class="wAccent">Verification</span><span class="wMeta">Constant-time SHA-256</span></li>
+            </ul>
+          </div>
+
+          <div class="welcomeCol">
+            <h3 class="welcomeSectionTitle">Highlights</h3>
+            <div class="welcomeCards">
+              <div class="wCard wCardProgress">
+                <span class="wCardBadgeCorner" aria-hidden="true"><i>&#60339;</i></span>
+                <div class="wCardIcon wCornerPlaceholder"><i>&#60339;</i></div>
+                <div class="wCardText">
+                  <div class="wCardTitle">Command Markers</div>
+                  <div class="wCardSub">OSC 633 gutter status, Copy Output, and Rerun</div>
+                </div>
+                <span class="wBarBottom wBarBlue"></span>
+              </div>
+
+              <div class="wCard wCardFeatured">
+                <div class="wCardIcon wIconGreen"><i>&#60432;</i></div>
+                <div class="wCardText">
+                  <div class="wCardTitle">xterm.js 6 Engine <span class="pill pillBlue">New</span></div>
+                  <div class="wCardSub">Smooth touch inertia &amp; VS Code overlay scrollbar</div>
+                </div>
+              </div>
+
+              <div class="wCard wCardProgress">
+                <div class="wCardIcon wIconSlate"><i>&#60013;</i></div>
+                <div class="wCardText">
+                  <div class="wCardTitle">Search &amp; Focus Mode</div>
+                  <div class="wCardSub">Ctrl+F scrollback find and persistent maximize</div>
+                </div>
+                <span class="wBarBottom wBarBlue wBar70"></span>
+              </div>
+
+              <div class="wCard">
+                <div class="wCardIcon wIconPurple"><i>&#60370;</i></div>
+                <div class="wCardText">
+                  <div class="wCardTitle">Multi-Session &amp; SSH <span class="pill pillMuted">Live</span></div>
+                  <div class="wCardSub">Switch bash tabs, kill sessions, or connect to hosts</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="welcomeFooter">
+      <i>&#60021;</i>
+      <span id="loginMeta">Protected by password authentication</span>
+    </div>
+  </div>
+</dialog>
+
+<div id="message" role="status" hidden></div>
+
+<script src="vendor/xterm.js?v=6.0.0"></script>
+<script src="vendor/addon-search.js?v=0.16.0"></script>
+<script src="vendor/addon-webgl.js?v=0.19.0"></script>
+<script src="app.js?v=orbit10"></script>
+</body>
+</html>
